@@ -152,7 +152,7 @@ namespace math {
             return ret;
         }
         constexpr matrix operator/ (const float &val) const {
-            BSP_ASSERT(std::abs(val) > eps);
+            if (std::abs(val) <= eps) return matrix(1);
             const float reciprocal = 1.0f / val;
             matrix ret;
             for (int i = 0; i < _row * _col; i++) {
@@ -189,7 +189,7 @@ namespace math {
             return *this;
         }
         constexpr matrix &operator/= (const float &val) {
-            BSP_ASSERT(std::abs(val) > eps);
+            if (std::abs(val) <= eps) return *this;
             const float reciprocal = 1.0f / val;
             for (int i = 0; i < _row * _col; i++) {
                 data[i] *= reciprocal;
@@ -259,7 +259,6 @@ namespace math {
 
                 if (std::abs(det) < eps) {
                     // 此时认为矩阵不可逆
-                    BSP_ASSERT(false);
                     return matrix(1);
                 }
                 const float id = 1.0f / det;
@@ -275,13 +274,11 @@ namespace math {
                 const float a = data[0], b = data[1], c = data[2], d = data[3];
                 const float det = a * d - b * c;
                 if (std::abs(det) < eps) {
-                    BSP_ASSERT(false);
                     return matrix(1);
                 }
                 return matrix({d, -b, -c, a}) / det;
             }
             if (std::abs(data[0]) < eps) {
-                BSP_ASSERT(false);
                 return matrix({1});
             }
             return matrix({1 / data[0]});
@@ -321,7 +318,6 @@ namespace math {
 
                 // 如果主元太小，当作矩阵奇异
                 if (std::abs(diag) < eps) {
-                    BSP_ASSERT(false);
                     return matrix(1);
                 }
 

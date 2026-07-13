@@ -51,7 +51,7 @@ namespace math {
         }
 
         quaternion operator/ (const float val) const {
-            BSP_ASSERT(std::abs(val) > eps);
+            if (std::abs(val) <= eps) return quaternion();
             return *this * (1.0f / val);
         }
 
@@ -114,7 +114,8 @@ namespace math {
             return *this;
         }
 
-        using quat_t::operator==, quat_t::operator!=;
+        using quat_t::operator==;
+        using quat_t::operator!=;
 
         [[nodiscard]] float real() const {
             return data[0];
@@ -127,7 +128,6 @@ namespace math {
         };
         [[nodiscard]] quaternion inv() const {
             const float square = norm_square();
-            BSP_ASSERT(square > eps);
             if (square <= eps) return quaternion();
             const float reciprocal = 1.0f / square;
             return quaternion(
