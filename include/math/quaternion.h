@@ -23,11 +23,9 @@ namespace math {
         ~quaternion() = default;
 
         float &operator[] (const int &idx) {
-            BSP_ASSERT(0 <= idx and idx < 4);
             return data[idx];
         }
         const float &operator[] (const int &idx) const {
-            BSP_ASSERT(0 <= idx and idx < 4);
             return data[idx];
         }
 
@@ -51,7 +49,7 @@ namespace math {
         }
 
         quaternion operator/ (const float val) const {
-            if (std::abs(val) <= eps) return quaternion();
+            if (val == 0.0f) return quaternion(quat_t::invalid());
             return *this * (1.0f / val);
         }
 
@@ -128,7 +126,7 @@ namespace math {
         };
         [[nodiscard]] quaternion inv() const {
             const float square = norm_square();
-            if (square <= eps) return quaternion();
+            if (square <= eps) return quaternion(quat_t::invalid());
             const float reciprocal = 1.0f / square;
             return quaternion(
                 data[0] * reciprocal,
@@ -142,7 +140,7 @@ namespace math {
         [[nodiscard]] matrix<3, 1> get_euler_angle() const {
             matrix<3, 1> ret;
             const float square = norm_square();
-            if (square <= eps) return ret;
+            if (square <= eps) return matrix<3, 1>::invalid();
 
             const float q0 = data[0], q1 = data[1], q2 = data[2], q3 = data[3];
             ret[0] = std::atan2(2.0f * (q0 * q3 + q1 * q2), square - 2.0f * (q2 * q2 + q3 * q3));
@@ -163,7 +161,7 @@ namespace math {
 
         [[nodiscard]] matrix <3, 3> get_rotation_matrix() const {
             const float square = norm_square();
-            if (square <= eps) return matrix <3, 3>::eye();
+            if (square <= eps) return matrix<3, 3>::invalid();
 
             const float scale = 2.0f / square;
             const float q0 = data[0], q1 = data[1], q2 = data[2], q3 = data[3];

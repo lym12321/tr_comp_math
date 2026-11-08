@@ -11,7 +11,7 @@ target_include_directories(math PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
 
-target_link_libraries(math PUBLIC bsp m components::cmsis-dsp)
+target_link_libraries(math PUBLIC m)
 
 set_target_properties(math PROPERTIES
         C_STANDARD 17

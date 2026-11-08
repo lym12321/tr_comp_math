@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace math {
     inline void endian_reverse_16(void *addr) {
         const auto p = static_cast<uint16_t *>(addr);

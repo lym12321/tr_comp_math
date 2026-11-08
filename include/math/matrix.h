@@ -9,16 +9,17 @@
 
 #include <array>
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <type_traits>
 #include <utility>
-
-#include "bsp/def.h"
 
 namespace math {
     template <int _row, int _col>
     class matrix {
+        static_assert(_row > 0 && _col > 0);
         template <int, int>
         friend class matrix;
 
@@ -33,7 +34,13 @@ namespace math {
             }
             return true;
         }
+
     public:
+        [[nodiscard]] static matrix invalid() noexcept {
+            matrix ret;
+            ret.data.fill(std::numeric_limits<float>::quiet_NaN());
+            return ret;
+        }
         static constexpr int rows() noexcept { return _row; }
         static constexpr int cols() noexcept { return _col; }
 
@@ -49,7 +56,7 @@ namespace math {
         }
         matrix(const matrix&) = default;
         matrix(const std::initializer_list <float> &val) {
-            BSP_ASSERT(val.size() == _row * _col);
+            assert(val.size() == _row * _col);
             auto p = val.begin();
             for (int i = 0; i < _row * _col; i++) data[i] = *(p++);
         }
@@ -61,21 +68,17 @@ namespace math {
 
         // 取值
         float &operator() (const int &r, const int &c) {
-            BSP_ASSERT(0 <= r and r < _row and 0 <= c and c < _col);
             return data[r * _col + c];
         }
         const float &operator() (const int &r, const int &c) const {
-            BSP_ASSERT(0 <= r and r < _row and 0 <= c and c < _col);
             return data[r * _col + c];
         }
 
         // NOTE: 20260614 修改 [i] 为取 data 中的第 i 个元素, 上面括号取值不变
         float &operator[] (int idx) {
-            BSP_ASSERT(0 <= idx and idx < _row * _col);
             return data[idx];
         }
         const float &operator[] (int idx) const {
-            BSP_ASSERT(0 <= idx and idx < _row * _col);
             return data[idx];
         }
 
@@ -152,7 +155,7 @@ namespace math {
             return ret;
         }
         constexpr matrix operator/ (const float &val) const {
-            if (std::abs(val) <= eps) return matrix(1);
+            if (val == 0.0f) return invalid();
             const float reciprocal = 1.0f / val;
             matrix ret;
             for (int i = 0; i < _row * _col; i++) {
@@ -189,7 +192,10 @@ namespace math {
             return *this;
         }
         constexpr matrix &operator/= (const float &val) {
-            if (std::abs(val) <= eps) return *this;
+            if (val == 0.0f) {
+                data.fill(std::numeric_limits<float>::quiet_NaN());
+                return *this;
+            }
             const float reciprocal = 1.0f / val;
             for (int i = 0; i < _row * _col; i++) {
                 data[i] *= reciprocal;
@@ -198,7 +204,7 @@ namespace math {
         }
         constexpr bool operator== (const matrix &oth) const {
             for (int i = 0; i < _row * _col; i++) {
-                if (std::abs(data[i] - oth.data[i]) > eps) return false;
+                if (!(std::abs(data[i] - oth.data[i]) <= eps)) return false;
             }
             return true;
         }
@@ -236,10 +242,14 @@ namespace math {
         }
         template <int _r = _row, int _c = _col>
         std::enable_if_t <_r == _c and _r <= 3, matrix> inv() const {
+            float scale = 0.0f;
+            for (float val : data) scale = std::max(scale, std::abs(val));
+            if (scale == 0.0f || !std::isfinite(scale)) return invalid();
+
             if constexpr (_r == 3) {
-                const float a = data[0], b = data[1], c = data[2];
-                const float d = data[3], e = data[4], f = data[5];
-                const float g = data[6], h = data[7], i = data[8];
+                const float a = data[0] / scale, b = data[1] / scale, c = data[2] / scale;
+                const float d = data[3] / scale, e = data[4] / scale, f = data[5] / scale;
+                const float g = data[6] / scale, h = data[7] / scale, i = data[8] / scale;
 
                 // 余子式（cofactors，未转置）
                 const float C00 =  (e * i - f * h);
@@ -259,27 +269,25 @@ namespace math {
 
                 if (std::abs(det) < eps) {
                     // 此时认为矩阵不可逆
-                    return matrix(1);
+                    return invalid();
                 }
                 const float id = 1.0f / det;
 
                 // 逆矩阵 = adj(A) / det = Cofactor^T / det
                 matrix ret; // 3x3
-                ret.data[0] = C00 * id;  ret.data[1] = C10 * id;  ret.data[2] = C20 * id;
-                ret.data[3] = C01 * id;  ret.data[4] = C11 * id;  ret.data[5] = C21 * id;
-                ret.data[6] = C02 * id;  ret.data[7] = C12 * id;  ret.data[8] = C22 * id;
+                ret.data[0] = C00 * id / scale;  ret.data[1] = C10 * id / scale;  ret.data[2] = C20 * id / scale;
+                ret.data[3] = C01 * id / scale;  ret.data[4] = C11 * id / scale;  ret.data[5] = C21 * id / scale;
+                ret.data[6] = C02 * id / scale;  ret.data[7] = C12 * id / scale;  ret.data[8] = C22 * id / scale;
                 return ret;
             }
             if constexpr (_r == 2) {
-                const float a = data[0], b = data[1], c = data[2], d = data[3];
+                const float a = data[0] / scale, b = data[1] / scale,
+                            c = data[2] / scale, d = data[3] / scale;
                 const float det = a * d - b * c;
                 if (std::abs(det) < eps) {
-                    return matrix(1);
+                    return invalid();
                 }
-                return matrix({d, -b, -c, a}) / det;
-            }
-            if (std::abs(data[0]) < eps) {
-                return matrix({1});
+                return (matrix({d, -b, -c, a}) / det) / scale;
             }
             return matrix({1 / data[0]});
         }
@@ -287,11 +295,14 @@ namespace math {
         template <int _r = _row, int _c = _col>
         std::enable_if_t <_r == _c and (_r > 3), matrix> inv() const {
             constexpr int n = _r;
+            float scale = 0.0f;
+            for (float val : data) scale = std::max(scale, std::abs(val));
+            if (scale == 0.0f || !std::isfinite(scale)) return invalid();
 
             float A[n*n], I[n*n];
             for (int i = 0; i < n; ++i) {
                 for (int j = 0; j < n; ++j) {
-                    A[i*n + j] = data[i * n + j];
+                    A[i*n + j] = data[i * n + j] / scale;
                     I[i*n + j] = (i == j) ? 1.0f : 0.0f;
                 }
             }
@@ -318,7 +329,7 @@ namespace math {
 
                 // 如果主元太小，当作矩阵奇异
                 if (std::abs(diag) < eps) {
-                    return matrix(1);
+                    return invalid();
                 }
 
                 float inv_diag = 1.0f / diag;
@@ -340,7 +351,7 @@ namespace math {
             matrix ret;
             for (int i = 0; i < n; ++i)
                 for (int j = 0; j < n; ++j)
-                    ret.data[i * n + j] = I[i*n + j];
+                    ret.data[i * n + j] = I[i*n + j] / scale;
             return ret;
         }
 
