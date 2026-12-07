@@ -5,23 +5,30 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 
 namespace math {
     inline void endian_reverse_16(void *addr) {
-        const auto p = static_cast<uint16_t *>(addr);
-        *p = __builtin_bswap16(*p);
+        if (addr == nullptr) return;
+        uint16_t val;
+        std::memcpy(&val, addr, sizeof(val));
+        val = __builtin_bswap16(val);
+        std::memcpy(addr, &val, sizeof(val));
     }
     inline void endian_reverse_32(void *addr) {
-        const auto p = static_cast<uint32_t *>(addr);
-        *p = __builtin_bswap32(*p);
+        if (addr == nullptr) return;
+        uint32_t val;
+        std::memcpy(&val, addr, sizeof(val));
+        val = __builtin_bswap32(val);
+        std::memcpy(addr, &val, sizeof(val));
     }
     template <typename T>
     T pow(T x, unsigned int y) {
         T ret(1);
         while (y) {
             if (y & 1) ret = ret * x;
-            x = x * x;
             y >>= 1;
+            if (y) x = x * x;
         }
         return ret;
     }

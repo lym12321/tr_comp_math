@@ -9,12 +9,20 @@
 
 #include <array>
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <cstring>
 #include <limits>
 #include <type_traits>
 #include <utility>
+
+#if __has_include("bsp/def.h")
+#include "bsp/def.h"
+#else
+#include <cassert>
+#ifndef BSP_ASSERT
+#define BSP_ASSERT(expr) assert(expr)
+#endif
+#endif
 
 namespace math {
     template <int _row, int _col>
@@ -56,9 +64,11 @@ namespace math {
         }
         matrix(const matrix&) = default;
         matrix(const std::initializer_list <float> &val) {
-            assert(val.size() == _row * _col);
+            BSP_ASSERT(val.size() == _row * _col);
+            data.fill(0.0f);
+            const size_t n = std::min<size_t>(val.size(), _row * _col);
             auto p = val.begin();
-            for (int i = 0; i < _row * _col; i++) data[i] = *(p++);
+            for (size_t i = 0; i < n; i++) data[i] = *(p++);
         }
         ~matrix() = default;
 
@@ -155,7 +165,7 @@ namespace math {
             return ret;
         }
         constexpr matrix operator/ (const float &val) const {
-            if (val == 0.0f) return invalid();
+            if (!std::isfinite(val) || val == 0.0f) return invalid();
             const float reciprocal = 1.0f / val;
             matrix ret;
             for (int i = 0; i < _row * _col; i++) {
@@ -192,7 +202,7 @@ namespace math {
             return *this;
         }
         constexpr matrix &operator/= (const float &val) {
-            if (val == 0.0f) {
+            if (!std::isfinite(val) || val == 0.0f) {
                 data.fill(std::numeric_limits<float>::quiet_NaN());
                 return *this;
             }
@@ -243,8 +253,11 @@ namespace math {
         template <int _r = _row, int _c = _col>
         std::enable_if_t <_r == _c and _r <= 3, matrix> inv() const {
             float scale = 0.0f;
-            for (float val : data) scale = std::max(scale, std::abs(val));
-            if (scale == 0.0f || !std::isfinite(scale)) return invalid();
+            for (float val : data) {
+                if (!std::isfinite(val)) return invalid();
+                scale = std::max(scale, std::abs(val));
+            }
+            if (scale == 0.0f) return invalid();
 
             if constexpr (_r == 3) {
                 const float a = data[0] / scale, b = data[1] / scale, c = data[2] / scale;
@@ -267,7 +280,7 @@ namespace math {
                 // 行列式（按第一行展开）
                 float det = a * C00 + b * C01 + c * C02;
 
-                if (std::abs(det) < eps) {
+                if (!std::isfinite(det) || std::abs(det) < eps) {
                     // 此时认为矩阵不可逆
                     return invalid();
                 }
@@ -284,20 +297,25 @@ namespace math {
                 const float a = data[0] / scale, b = data[1] / scale,
                             c = data[2] / scale, d = data[3] / scale;
                 const float det = a * d - b * c;
-                if (std::abs(det) < eps) {
+                if (!std::isfinite(det) || std::abs(det) < eps) {
                     return invalid();
                 }
                 return (matrix({d, -b, -c, a}) / det) / scale;
             }
-            return matrix({1 / data[0]});
+            const float inv0 = 1.0f / data[0];
+            if (!std::isfinite(inv0)) return invalid();
+            return matrix({inv0});
         }
 
         template <int _r = _row, int _c = _col>
         std::enable_if_t <_r == _c and (_r > 3), matrix> inv() const {
             constexpr int n = _r;
             float scale = 0.0f;
-            for (float val : data) scale = std::max(scale, std::abs(val));
-            if (scale == 0.0f || !std::isfinite(scale)) return invalid();
+            for (float val : data) {
+                if (!std::isfinite(val)) return invalid();
+                scale = std::max(scale, std::abs(val));
+            }
+            if (scale == 0.0f) return invalid();
 
             float A[n*n], I[n*n];
             for (int i = 0; i < n; ++i) {
@@ -328,7 +346,7 @@ namespace math {
                 float diag = A[k*n + k];
 
                 // 如果主元太小，当作矩阵奇异
-                if (std::abs(diag) < eps) {
+                if (!std::isfinite(diag) || std::abs(diag) < eps) {
                     return invalid();
                 }
 

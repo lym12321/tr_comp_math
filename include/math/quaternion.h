@@ -49,7 +49,7 @@ namespace math {
         }
 
         quaternion operator/ (const float val) const {
-            if (val == 0.0f) return quaternion(quat_t::invalid());
+            if (!std::isfinite(val) || val == 0.0f) return quaternion(quat_t::invalid());
             return *this * (1.0f / val);
         }
 
@@ -103,6 +103,18 @@ namespace math {
             data[3] *= val;
             return *this;
         }
+        quaternion &operator/= (const float &val) {
+            if (!std::isfinite(val) || val == 0.0f) {
+                data.fill(std::numeric_limits<float>::quiet_NaN());
+                return *this;
+            }
+            const float reciprocal = 1.0f / val;
+            data[0] *= reciprocal;
+            data[1] *= reciprocal;
+            data[2] *= reciprocal;
+            data[3] *= reciprocal;
+            return *this;
+        }
         quaternion &operator*= (const quaternion &oth) {
             *this = *this * oth;
             return *this;
@@ -126,7 +138,7 @@ namespace math {
         };
         [[nodiscard]] quaternion inv() const {
             const float square = norm_square();
-            if (square <= eps) return quaternion(quat_t::invalid());
+            if (!std::isfinite(square) || square <= eps) return quaternion(quat_t::invalid());
             const float reciprocal = 1.0f / square;
             return quaternion(
                 data[0] * reciprocal,
@@ -140,7 +152,7 @@ namespace math {
         [[nodiscard]] matrix<3, 1> get_euler_angle() const {
             matrix<3, 1> ret;
             const float square = norm_square();
-            if (square <= eps) return matrix<3, 1>::invalid();
+            if (!std::isfinite(square) || square <= eps) return matrix<3, 1>::invalid();
 
             const float q0 = data[0], q1 = data[1], q2 = data[2], q3 = data[3];
             ret[0] = std::atan2(2.0f * (q0 * q3 + q1 * q2), square - 2.0f * (q2 * q2 + q3 * q3));
@@ -161,7 +173,7 @@ namespace math {
 
         [[nodiscard]] matrix <3, 3> get_rotation_matrix() const {
             const float square = norm_square();
-            if (square <= eps) return matrix<3, 3>::invalid();
+            if (!std::isfinite(square) || square <= eps) return matrix<3, 3>::invalid();
 
             const float scale = 2.0f / square;
             const float q0 = data[0], q1 = data[1], q2 = data[2], q3 = data[3];

@@ -12,6 +12,9 @@ target_include_directories(math PUBLIC
 )
 
 target_link_libraries(math PUBLIC m)
+if(TARGET bsp)
+    target_link_libraries(math PUBLIC bsp)
+endif()
 
 set_target_properties(math PROPERTIES
         C_STANDARD 17
